@@ -1,0 +1,2 @@
+POST http://localhost:5000/api/v1/auth/reg,ister
+{ "name": "Student Name", "email": "student@example.com", "password": "StrongPassword123", "rollno": "24011001104", "branch": "CSE", "year": "2nd Year" }

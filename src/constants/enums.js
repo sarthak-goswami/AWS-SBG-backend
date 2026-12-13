@@ -1,0 +1,6 @@
+export const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year']
+export const EVENT_CATEGORIES = ['Workshop', 'Hackathon', 'Study Group', 'Webinar', 'Meetup', 'Other']
+export const EVENT_STATUSES = ['draft', 'published', 'completed', 'cancelled']
+export const PROJECT_CATEGORIES = ['Web App', 'Mobile App', 'Serverless', 'Data and AI', 'DevOps', 'Other']
+export const PROJECT_STATUSES = ['pending', 'approved', 'rejected', 'published']
+export const PUBLIC_PROJECT_STATUSES = ['approved', 'published']

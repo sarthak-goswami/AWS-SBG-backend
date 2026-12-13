@@ -1,0 +1,81 @@
+openapi: 3.0.3
+info: { title: AWS SBG API, version: 1.0.0, description: Backend for the AWS Student Builder Group, Hindu College of Engineering. }
+servers: [{ url: http://localhost:5000/api/v1 }]
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Error:
+      type: object
+      properties: { success: { type: boolean, example: false }, message: { type: string }, errors: { type: array, items: { type: object, properties: { field: { type: string }, message: { type: string } } } }, code: { type: string } }
+    Register:
+      type: object
+      required: [name, email, password, rollno, branch, year]
+      properties: { name: { type: string }, email: { type: string, format: email }, password: { type: string, minLength: 8 }, rollno: { type: string }, branch: { type: string }, year: { type: string, enum: ['1st Year', '2nd Year', '3rd Year', '4th Year'] } }
+    Login:
+      type: object
+      required: [email, password]
+      properties: { email: { type: string }, password: { type: string } }
+    Event:
+      type: object
+      required: [title, description, category, date, startTime, venue]
+      properties:
+        title: { type: string }
+        description: { type: string }
+        shortDescription: { type: string }
+        bannerImage: { type: string, format: uri }
+        category: { type: string, enum: [Workshop, Hackathon, Study Group, Webinar, Meetup, Other] }
+        date: { type: string, format: date }
+        startTime: { type: string, example: '10:00' }
+        endTime: { type: string, example: '12:00' }
+        venue: { type: string }
+        registrationLink: { type: string, format: uri }
+        registrationDeadline: { type: string, format: date }
+        speaker: { type: string }
+        tags: { type: array, items: { type: string } }
+    Project:
+      type: object
+      required: [title, description, technologies, category]
+      properties:
+        title: { type: string }
+        description: { type: string }
+        shortDescription: { type: string }
+        thumbnail: { type: string, format: uri }
+        technologies: { type: array, items: { type: string } }
+        githubUrl: { type: string, format: uri }
+        liveDemoUrl: { type: string, format: uri }
+        contributors: { type: array, items: { type: object, properties: { name: { type: string }, rollNo: { type: string }, githubUsername: { type: string } } } }
+        category: { type: string, enum: [Web App, Mobile App, Serverless, Data and AI, DevOps, Other] }
+  parameters:
+    id: { name: id, in: path, required: true, schema: { type: string, pattern: '^[a-f0-9]{24}$' } }
+    idOrSlug: { name: idOrSlug, in: path, required: true, schema: { type: string } }
+    page: { name: page, in: query, schema: { type: integer, default: 1 } }
+    limit: { name: limit, in: query, schema: { type: integer, default: 10, maximum: 50 } }
+    search: { name: search, in: query, schema: { type: string } }
+paths:
+  /health: { get: { summary: Server and database status, responses: { '200': { description: OK }, '503': { description: Database disconnected } } } }
+  /auth/register: { post: { summary: Register a member, requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Register' } } } }, responses: { '201': { description: Created }, '400': { description: Validation failed }, '409': { description: Duplicate email or roll number } } } }
+  /auth/login: { post: { summary: Log in (sets HttpOnly refresh cookie, returns access token), requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Login' } } } }, responses: { '200': { description: OK }, '401': { description: Invalid email or password }, '429': { description: Rate limited } } } }
+  /auth/refresh: { post: { summary: Rotate the refresh cookie and get a new access token, responses: { '200': { description: OK }, '401': { description: Session expired or token reuse detected } } } }
+  /auth/logout: { post: { summary: Revoke the session and clear the cookie, responses: { '200': { description: OK } } } }
+  /auth/me:
+    get: { summary: Current user, security: [{ bearer: [] }], responses: { '200': { description: OK }, '401': { description: Unauthenticated } } }
+    patch: { summary: 'Update name, phone, branch, year', security: [{ bearer: [] }], responses: { '200': { description: OK } } }
+  /auth/change-password: { patch: { summary: Change password and revoke other sessions, security: [{ bearer: [] }], responses: { '200': { description: OK }, '400': { description: Wrong current password } } } }
+  /users/{id}/role: { patch: { summary: 'Change a user role (admin, super_admin)', security: [{ bearer: [] }], parameters: [{ $ref: '#/components/parameters/id' }], responses: { '200': { description: OK }, '403': { description: Forbidden } } } }
+  /events:
+    get: { summary: List published events, parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/search' }, { name: category, in: query, schema: { type: string } }, { name: when, in: query, schema: { type: string, enum: [upcoming, past] } }, { name: sort, in: query, schema: { type: string, enum: [date, -date, createdAt, -createdAt] } }], responses: { '200': { description: OK } } }
+    post: { summary: 'Create an event (event_manager, admin, super_admin)', security: [{ bearer: [] }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Event' } } } }, responses: { '201': { description: Created } } }
+  /events/{idOrSlug}: { get: { summary: Event details, parameters: [{ $ref: '#/components/parameters/idOrSlug' }], responses: { '200': { description: OK }, '404': { description: Not found or not published } } } }
+  /events/{id}:
+    patch: { summary: Update an event, security: [{ bearer: [] }], parameters: [{ $ref: '#/components/parameters/id' }], responses: { '200': { description: OK } } }
+    delete: { summary: 'Delete an event (admin, super_admin)', security: [{ bearer: [] }], parameters: [{ $ref: '#/components/parameters/id' }], responses: { '200': { description: OK } } }
+  /events/{id}/status: { patch: { summary: 'Set status: draft, published, completed, cancelled', security: [{ bearer: [] }], parameters: [{ $ref: '#/components/parameters/id' }], responses: { '200': { description: OK } } } }
+  /projects:
+    get: { summary: List approved and published projects, parameters: [{ $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/search' }, { name: technology, in: query, schema: { type: string } }, { name: category, in: query, schema: { type: string } }, { name: mine, in: query, description: 'Own submissions (requires auth)', schema: { type: boolean } }], responses: { '200': { description: OK } } }
+    post: { summary: Submit a project (starts as pending), security: [{ bearer: [] }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Project' } } } }, responses: { '201': { description: Created } } }
+  /projects/{idOrSlug}: { get: { summary: Project details, parameters: [{ $ref: '#/components/parameters/idOrSlug' }], responses: { '200': { description: OK }, '404': { description: Not found or not visible } } } }
+  /projects/{id}:
+    patch: { summary: 'Update (owner while pending, or project_manager and above)', security: [{ bearer: [] }], parameters: [{ $ref: '#/components/parameters/id' }], responses: { '200': { description: OK } } }
+    delete: { summary: 'Delete (owner while pending, or admin and above)', security: [{ bearer: [] }], parameters: [{ $ref: '#/components/parameters/id' }], responses: { '200': { description: OK } } }
+  /projects/{id}/status: { patch: { summary: 'Approve, reject, publish (project_manager and above)', security: [{ bearer: [] }], parameters: [{ $ref: '#/components/parameters/id' }], responses: { '200': { description: OK } } } }
