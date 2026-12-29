@@ -4,6 +4,7 @@ import authRoutes from './auth.routes.js'
 import eventRoutes from './event.routes.js'
 import projectRoutes from './project.routes.js'
 import userRoutes from './user.routes.js'
+import registrationRoutes from './registration.routes.js'
 
 const r = Router()
 r.get('/health', (_req, res) => {
@@ -14,4 +15,5 @@ r.use('/auth', authRoutes)
 r.use('/events', eventRoutes)
 r.use('/projects', projectRoutes)
 r.use('/users', userRoutes)
+r.use('/registrations', registrationRoutes)
 export default r
