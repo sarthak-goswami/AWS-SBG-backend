@@ -18,6 +18,24 @@ const r = Router()
 
 
 
+// Convert the event's date + startTime into an actual IST datetime.
+const getEventStartAt = (event) => {
+  const date = new Date(event.date)
+  const [hours, minutes] = event.startTime.split(':').map(Number)
+
+  // event.date represents the calendar date.
+  // Convert the event's IST start time to UTC.
+  return new Date(
+    Date.UTC(
+      date.getUTCFullYear(),
+      date.getUTCMonth(),
+      date.getUTCDate(),
+      hours,
+      minutes
+    ) - 330 * 60 * 1000
+  )
+}
+
 // Check whether registration is still open.
 const checkRegistrationOpen = (event) => {
   if (event.status !== 'published') {
@@ -25,15 +43,17 @@ const checkRegistrationOpen = (event) => {
   }
 
   const now = new Date()
+  const eventStartAt = getEventStartAt(event)
+  const registrationClosesAt = event.registrationDeadline
+    ? new Date(event.registrationDeadline)
+    : eventStartAt
 
-  const deadline = event.registrationDeadline || event.date
-
-  if (now >= new Date(deadline)) {
-    throw new ApiError(400, 'Registration for this event is closed')
+  if (now >= eventStartAt) {
+    throw new ApiError(400, 'This event has already started')
   }
 
-  if (now >= new Date(event.date)) {
-    throw new ApiError(400, 'This event has already started or ended')
+  if (now >= registrationClosesAt) {
+    throw new ApiError(400, 'Registration for this event is closed')
   }
 }
 
@@ -121,9 +141,9 @@ r.delete(
       throw new ApiError(404, 'Event not found')
     }
 
-    if (new Date() >= new Date(event.date)) {
-      throw new ApiError(400, 'Registration can no longer be cancelled')
-    }
+    if (new Date() >= getEventStartAt(event)) {
+  throw new ApiError(400, 'Registration can no longer be cancelled')
+}
 
     const registration = await Registration.findOne({
       event: eventId,

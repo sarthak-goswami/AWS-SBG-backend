@@ -22,10 +22,36 @@ const base = z.object({
 })
 
 const crossChecks = (e, ctx) => {
-  if (e.startTime && e.endTime && e.endTime <= e.startTime) ctx.addIssue({ code: 'custom', path: ['endTime'], message: 'endTime must be after startTime' })
-  if (e.date && e.registrationDeadline && e.registrationDeadline > e.date) ctx.addIssue({ code: 'custom', path: ['registrationDeadline'], message: 'Deadline must not be after the event date' })
-}
+  if (e.startTime && e.endTime && e.endTime <= e.startTime) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['endTime'],
+      message: 'endTime must be after startTime'
+    })
+  }
 
+  if (e.date && e.startTime && e.registrationDeadline) {
+    const [hours, minutes] = e.startTime.split(':').map(Number)
+
+    const eventStartAt = new Date(
+      Date.UTC(
+        e.date.getUTCFullYear(),
+        e.date.getUTCMonth(),
+        e.date.getUTCDate(),
+        hours,
+        minutes
+      ) - 330 * 60 * 1000
+    )
+
+    if (e.registrationDeadline > eventStartAt) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['registrationDeadline'],
+        message: 'Registration deadline must not be after event start time'
+      })
+    }
+  }
+}
 // status is intentionally absent: it only changes through PATCH /:id/status
 export const createEventSchema = base.required({ title: true, description: true, category: true, date: true, startTime: true, venue: true })
   .partial({ shortDescription: true, bannerImage: true, endTime: true, registrationLink: true, registrationDeadline: true, speaker: true, tags: true })

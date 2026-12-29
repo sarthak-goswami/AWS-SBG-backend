@@ -21,7 +21,27 @@ const eventSchema = new mongoose.Schema({
   registrationLink: { type: String, trim: true },
   registrationDeadline: {
     type: Date,
-    validate: { validator(v) { return !v || !this.date || v <= this.date }, message: 'registrationDeadline must not be after the event date' }
+    validate: {
+      validator(v) {
+        if (!v || !this.date || !this.startTime) return true
+
+        const date = new Date(this.date)
+        const [hours, minutes] = this.startTime.split(':').map(Number)
+
+        const eventStartAt = new Date(
+          Date.UTC(
+            date.getUTCFullYear(),
+            date.getUTCMonth(),
+            date.getUTCDate(),
+            hours,
+            minutes
+          ) - 330 * 60 * 1000
+        )
+
+        return v <= eventStartAt
+      },
+      message: 'registrationDeadline must not be after the event start time'
+    }
   },
   speaker: { type: String, trim: true, maxlength: 120 },
   tags: { type: [{ type: String, trim: true, maxlength: 30 }], validate: [(v) => v.length <= 10, 'Maximum 10 tags'] },
